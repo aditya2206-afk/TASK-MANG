@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import axios from "axios";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
+import api from "../services/api";
+import InputField from "./InputField";
+import Button from "./Button";
+import { useToast } from "./ToastProvider";
 
 export default function TaskForm({ onTaskAdded }) {
   const [title, setTitle] = useState("");
@@ -20,7 +21,7 @@ export default function TaskForm({ onTaskAdded }) {
 
     setLoading(true);
     try {
-      const response = await axios.post(`${API_URL}/tasks`, {
+      const response = await api.post("/tasks", {
         title: title.trim(),
         description: description.trim(),
         status: "Pending",
@@ -30,46 +31,50 @@ export default function TaskForm({ onTaskAdded }) {
         setTitle("");
         setDescription("");
         onTaskAdded(response.data.data);
+        toast.showToast("Task added", "success");
       }
     } catch (err) {
-      setError(err.response?.data?.error || "Error creating task");
+      const msg = err.response?.data?.error || "Error creating task";
+      setError(msg);
+      toast.showToast(msg, "error");
     } finally {
       setLoading(false);
     }
   };
 
+  const toast = useToast();
+
   return (
-    <form onSubmit={handleSubmit} className="task-form">
-      <h2>Add New Task</h2>
-      {error && <div className="error-message">{error}</div>}
+    <form onSubmit={handleSubmit} className="card">
+      <h2 className="text-lg font-bold mb-3">Add New Task</h2>
+      {error && <div className="mb-3 text-sm text-red-600">{error}</div>}
 
-      <div className="form-group">
-        <label htmlFor="title">Task Title</label>
-        <input
-          type="text"
-          id="title"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Enter task title"
-          disabled={loading}
-        />
-      </div>
+      <InputField
+        label="Task Title"
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        placeholder="Enter task title"
+        disabled={loading}
+      />
 
-      <div className="form-group">
-        <label htmlFor="description">Description</label>
-        <textarea
-          id="description"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="Enter task description (optional)"
-          rows="3"
-          disabled={loading}
-        />
-      </div>
+      <InputField
+        label="Description"
+        textarea
+        value={description}
+        onChange={(e) => setDescription(e.target.value)}
+        placeholder="Enter task description (optional)"
+        rows={3}
+        disabled={loading}
+      />
 
-      <button type="submit" disabled={loading} className="btn-submit">
+      <Button
+        type="submit"
+        className="w-full"
+        variant="primary"
+        disabled={loading}
+      >
         {loading ? "Adding..." : "Add Task"}
-      </button>
+      </Button>
     </form>
   );
 }

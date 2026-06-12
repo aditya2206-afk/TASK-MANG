@@ -1,127 +1,84 @@
 const express = require("express");
 const router = express.Router();
 const Task = require("../models/Task");
+const authMiddleware = require("../middleware/authMiddleware");
 
-// GET all tasks
+router.use(authMiddleware);
+
 router.get("/tasks", async (req, res) => {
   try {
-    const tasks = await Task.find().sort({ createdAt: -1 });
-    res.status(200).json({
-      success: true,
-      count: tasks.length,
-      data: tasks,
+    const tasks = await Task.find({ userId: req.user._id }).sort({
+      createdAt: -1,
     });
+    res.status(200).json({ success: true, count: tasks.length, data: tasks });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      error: error.message,
-    });
+    res.status(500).json({ success: false, error: error.message });
   }
 });
 
-// GET single task by ID
-router.get("/tasks/:id", async (req, res) => {
-  try {
-    const task = await Task.findById(req.params.id);
-    if (!task) {
-      return res.status(404).json({
-        success: false,
-        error: "Task not found",
-      });
-    }
-    res.status(200).json({
-      success: true,
-      data: task,
-    });
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      error: error.message,
-    });
-  }
-});
-
-// POST create new task
 router.post("/tasks", async (req, res) => {
   try {
     const { title, description, status } = req.body;
 
     if (!title) {
-      return res.status(400).json({
-        success: false,
-        error: "Title is required",
-      });
+      return res
+        .status(400)
+        .json({ success: false, error: "Task title is required" });
     }
 
     const task = await Task.create({
+      userId: req.user._id,
       title,
       description: description || "",
       status: status || "Pending",
     });
 
-    res.status(201).json({
-      success: true,
-      data: task,
-    });
+    res.status(201).json({ success: true, data: task });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      error: error.message,
-    });
+    res.status(500).json({ success: false, error: error.message });
   }
 });
 
-// PUT update task
 router.put("/tasks/:id", async (req, res) => {
   try {
-    let task = await Task.findById(req.params.id);
-
+    const task = await Task.findOne({
+      _id: req.params.id,
+      userId: req.user._id,
+    });
     if (!task) {
-      return res.status(404).json({
-        success: false,
-        error: "Task not found",
-      });
+      return res.status(404).json({ success: false, error: "Task not found" });
     }
 
-    task = await Task.findByIdAndUpdate(req.params.id, req.body, {
-      new: true,
-      runValidators: true,
-    });
+    task.title = req.body.title ?? task.title;
+    task.description = req.body.description ?? task.description;
+    task.status = req.body.status ?? task.status;
 
-    res.status(200).json({
-      success: true,
-      data: task,
-    });
+    await task.save();
+
+    res.status(200).json({ success: true, data: task });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      error: error.message,
-    });
+    res.status(500).json({ success: false, error: error.message });
   }
 });
 
-// DELETE task
 router.delete("/tasks/:id", async (req, res) => {
   try {
-    const task = await Task.findByIdAndDelete(req.params.id);
-
+    const task = await Task.findOneAndDelete({
+      _id: req.params.id,
+      userId: req.user._id,
+    });
     if (!task) {
-      return res.status(404).json({
-        success: false,
-        error: "Task not found",
-      });
+      return res.status(404).json({ success: false, error: "Task not found" });
     }
-
-    res.status(200).json({
-      success: true,
-      message: "Task deleted successfully",
-      data: task,
-    });
+    res
+      .status(200)
+      .json({
+        success: true,
+        message: "Task deleted successfully",
+        data: task,
+      });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      error: error.message,
-    });
+    res.status(500).json({ success: false, error: error.message });
   }
 });
 
